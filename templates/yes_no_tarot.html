@@ -15,8 +15,8 @@
     {% include 'nav.html' %}
     <main>
         <div class="main-layout card-detail">
-            <h2 class="cards-index-title">{{ ui.card_of_day_reveal_label }}</h2>
-
+            <h2 class="cards-index-title">{{ ui.yes_no_label }}</h2>
+            <p>{{ui.yes_no_intro }}</p>
             <section class="card-article">
                 <div id="card-container" onclick="flipCard()"
                     style="cursor: pointer; position: relative; perspective: 1000px;">
@@ -38,18 +38,21 @@
 
             <section id="info" class="card-section visually-hidden">
                 <div class="card-info">
-                    <h2 id="yes-no-answer"></h2>
-                    <h3 id="card-name"></h3>
+                    <h3 id="yes-no-answer"></h3>
+                    <a id="card-detail-link" style="text-decoration: none;" href="#"><h2 id="card-name"></h2></a>
                     <p id="card-meaning" class="card-description"></p>
-                    <p><a id="card-detail-link" href="#">{{ ui.card_section_description }}</a></p>
                 </div>
+                <hr style="margin-top: 20px;">
+                <div class="tarot-cta-box">
+                <a type="button" id="draw-again-btn" class="tarot-button is-hidden" onclick="resetAndDraw()">
+                        {{ui.new_reading}}
+                </a>
+                </div>
+
             </section>
 
             <section class="cta">
                 <div class="tarot-cta-box">
-                    <button type="button" id="draw-again-btn" class="tarot-button is-hidden" onclick="resetAndDraw()">
-                        {{ ui.card_of_day_reveal_label }}
-                    </button>
                     <a href="{{ url_for('index') if false else '/' }}" class="tarot-button">
                         {{ ui.cta }}
                     </a>
@@ -114,7 +117,7 @@
                 frontImg.alt = data.name || '';
                 frontImg.style.transform = isReversed ? 'rotate(180deg)' : 'rotate(0deg)';
 
-                if (answerEl) answerEl.textContent = data.answer === 'nie' ? 'Nie' : 'Áno';
+                if (answerEl) answerEl.textContent = data.answer;
                 if (nameEl) nameEl.textContent = data.name || '';
                 if (meaningEl) meaningEl.textContent = data.meaning || '';
                 if (detailLinkEl && data.slug) detailLinkEl.href = data.slug;
@@ -184,7 +187,8 @@
             setCardOrientation(frontImg, false);
 
             container.style.cursor = 'pointer';
-            flipCard();
+            container.onclick = flipCard;
+            //flipCard();
         }
     </script>
 </body>

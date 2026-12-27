@@ -780,10 +780,10 @@ def create_tarot_app() -> Flask:
 
         is_reversed = orientation == "reversed"
         meaning = card.meaning_reversed if is_reversed else card.meaning_upright
-
+        answer_key = "nie" if is_reversed else "ano"
         payload = {
             "ok": True,
-            "answer": "nie" if is_reversed else "ano",
+            "answer": ui[answer_key],
             "orientation": orientation,
             "rev": 1 if is_reversed else 0,
             "id": card.id,
