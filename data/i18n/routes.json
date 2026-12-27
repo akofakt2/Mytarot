@@ -4,35 +4,40 @@
     "card": "card",
     "card_of_day": "card-of-day",
     "about_app": "about",
-    "about_tarot": "about-tarot"
+    "about_tarot": "about-tarot",
+    "yes_no_tarot": "tarot-yes-no"
   },
   "sk": {
     "cards_list": "karty",
     "card": "karta",
     "card_of_day": "karta-dna",
     "about_app": "o-aplikacii",
-    "about_tarot": "o-tarote"
+    "about_tarot": "o-tarote",
+    "yes_no_tarot": "ano-nie-tarot"
   },
   "cs": {
     "cards_list": "karty",
     "card": "karta",
     "card_of_day": "karta-dne",
     "about_app": "o-aplikaci",
-    "about_tarot": "o-tarotu"
+    "about_tarot": "o-tarotu",
+    "yes_no_tarot": "ano-ne-tarot"
   },
   "pl": {
     "cards_list": "karty",
     "card": "karta",
     "card_of_day": "karta-dnia",
     "about_app": "o-aplikacji",
-    "about_tarot": "o-tarocie"
+    "about_tarot": "o-tarocie",
+    "yes_no_tarot": "tak-nie-tarot"
   },
   "de": {
     "cards_list": "karten",
     "card": "karte",
     "card_of_day": "karte-des-tages",
     "about_app": "ueber-die-app",
-    "about_tarot": "ueber-tarot"
+    "about_tarot": "ueber-tarot",
+    "yes_no_tarot": "tarot-ja-nein"
   }
 }
 

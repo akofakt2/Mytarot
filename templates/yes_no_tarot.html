@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="{{ locale }}">
+
+<head>
+    {% include 'includes/head_common.html' %}
+    {% include 'meta/' ~ locale ~ '/yes_no_tarot.html' %}
+    <style>
+        .is-hidden {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    {% include 'nav.html' %}
+    <main>
+        <div class="main-layout card-detail">
+            <h2 class="cards-index-title">{{ ui.card_of_day_reveal_label }}</h2>
+
+            <section class="card-article">
+                <div id="card-container" onclick="flipCard()"
+                    style="cursor: pointer; position: relative; perspective: 1000px;">
+
+                    <figure id="card-back" class="card-detail-figure"
+                        style="position: relative; margin: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform 0.6s ease-in-out, opacity 0.6s;">
+                        <img id="card-back-img" src="static/{{card_images_dir}}/back.webp" class="card-detail-img"
+                            alt="tarot card back" style="max-width: 100%; height: 100%; object-fit: fill;">
+                    </figure>
+
+                    <figure id="card-front" class="card-detail-figure is-hidden"
+                        style="position: absolute; inset: 0; margin: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; transform: rotateY(180deg); opacity: 0; transition: transform 0.6s ease-in-out, opacity 0.6s;">
+                        <img id="card-front-img" src="" class="card-detail-img" alt=""
+                            style="max-width: 100%; height: 100%; object-fit: fill;">
+                    </figure>
+                </div>
+                <hr style="margin-top: 20px;">
+            </section>
+
+            <section id="info" class="card-section visually-hidden">
+                <div class="card-info">
+                    <h2 id="yes-no-answer"></h2>
+                    <h3 id="card-name"></h3>
+                    <p id="card-meaning" class="card-description"></p>
+                    <p><a id="card-detail-link" href="#">{{ ui.card_section_description }}</a></p>
+                </div>
+            </section>
+
+            <section class="cta">
+                <div class="tarot-cta-box">
+                    <button type="button" id="draw-again-btn" class="tarot-button is-hidden" onclick="resetAndDraw()">
+                        {{ ui.card_of_day_reveal_label }}
+                    </button>
+                    <a href="{{ url_for('index') if false else '/' }}" class="tarot-button">
+                        {{ ui.cta }}
+                    </a>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer>
+        {% include 'includes/footer_copyright.html' %}
+    </footer>
+
+    <script>
+        const YES_NO_API_URL = '/api/yes_no';
+        let isDrawing = false;
+        let isRevealed = false;
+
+
+        function setCardOrientation(imgEl, isReversed) {
+            imgEl.style.transform = isReversed ? 'rotate(180deg)' : 'rotate(0deg)';
+        }
+
+        let yesNoBusy = false;
+
+        async function flipCard() {
+            if (yesNoBusy) return;
+            yesNoBusy = true;
+
+            const back = document.getElementById('card-back');
+            const front = document.getElementById('card-front');
+            const frontImg = document.getElementById('card-front-img');
+            const info = document.getElementById('info');
+            const container = document.getElementById('card-container');
+            const answerEl = document.getElementById('yes-no-answer');
+            const nameEl = document.getElementById('card-name');
+            const meaningEl = document.getElementById('card-meaning');
+            const detailLinkEl = document.getElementById('card-detail-link');
+            const drawAgainBtn = document.getElementById('draw-again-btn');
+
+            // 1. Zastavíme ďalšie klikanie počas ťahania / animácie
+            container.onclick = null;
+            container.style.cursor = 'wait';
+
+            // 2. Nastavíme kontajneru 3D priestor
+            container.style.perspective = "1000px";
+
+            // 3. Pripravíme obe strany (aby mali rovnaký základ a plynulosť)
+            [back, front].forEach(el => {
+                el.style.transition = "transform 0.6s ease-in-out, opacity 0.6s";
+                el.style.backfaceVisibility = "hidden";
+                el.style.webkitBackfaceVisibility = "hidden";
+            });
+
+            try {
+                const res = await fetch('/api/yes_no', { cache: 'no-store' });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                if (!data || data.ok === false) throw new Error(data?.error || 'API error');
+
+                const isReversed = data.rev === 1 || data.orientation === 'reversed';
+                frontImg.src = data.image_url;
+                frontImg.alt = data.name || '';
+                frontImg.style.transform = isReversed ? 'rotate(180deg)' : 'rotate(0deg)';
+
+                if (answerEl) answerEl.textContent = data.answer === 'nie' ? 'Nie' : 'Áno';
+                if (nameEl) nameEl.textContent = data.name || '';
+                if (meaningEl) meaningEl.textContent = data.meaning || '';
+                if (detailLinkEl && data.slug) detailLinkEl.href = data.slug;
+
+                if (frontImg.decode) {
+                    await frontImg.decode().catch(() => { });
+                }
+            } catch (err) {
+                container.style.cursor = 'pointer';
+                container.onclick = flipCard;
+                yesNoBusy = false;
+                if (answerEl) answerEl.textContent = 'Chyba';
+                if (meaningEl) meaningEl.textContent = 'Nepodarilo sa načítať kartu. Skús kliknúť znova.';
+                if (info) info.classList.remove('visually-hidden');
+                return;
+            }
+
+            container.style.cursor = 'default';
+
+            // 4. Prednú stranu pripravíme na "druhú stranu" rotácie
+            front.classList.remove('is-hidden');
+            front.style.display = "block";
+            front.style.opacity = "0";
+            front.style.transform = "rotateY(-180deg)";
+
+            // 5. Spustíme samotnú animáciu
+            setTimeout(() => {
+                back.style.transform = "rotateY(180deg)";
+                back.style.opacity = "0";
+
+                front.style.transform = "rotateY(0deg)";
+                front.style.opacity = "1";
+            }, 20);
+
+            // 6. Poistka na konci: aby zadná strana nezavadzala a zobrazil sa výsledok
+            setTimeout(() => {
+                back.style.visibility = "hidden";
+                if (info) info.classList.remove('visually-hidden');
+                if (drawAgainBtn) drawAgainBtn.classList.remove('is-hidden');
+                yesNoBusy = false;
+            }, 600);
+        }
+
+        function resetAndDraw() {
+            const back = document.getElementById('card-back');
+            const front = document.getElementById('card-front');
+            const frontImg = document.getElementById('card-front-img');
+            const info = document.getElementById('info');
+            const container = document.getElementById('card-container');
+            const drawAgainBtn = document.getElementById('draw-again-btn');
+
+            isRevealed = false;
+            isDrawing = false;
+
+            info.classList.add('visually-hidden');
+            drawAgainBtn.classList.add('is-hidden');
+
+            back.style.visibility = 'visible';
+            back.style.transform = 'rotateY(0deg)';
+            back.style.opacity = '1';
+
+            front.style.opacity = '0';
+            front.style.transform = 'rotateY(180deg)';
+            front.classList.add('is-hidden');
+            front.style.display = '';
+            frontImg.src = '';
+            setCardOrientation(frontImg, false);
+
+            container.style.cursor = 'pointer';
+            flipCard();
+        }
+    </script>
+</body>
+
+</html>

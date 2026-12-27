@@ -444,7 +444,7 @@ def create_tarot_app() -> Flask:
         "card_of_day_today_label",
         "reading_label_past",
         "reading_label_present",
-        "reading_label_future",        
+        "reading_label_future",
         "nav_aria_main",
         "nav_aria_menu",
         "nav_cards",
@@ -484,11 +484,13 @@ def create_tarot_app() -> Flask:
     index_path = _p("/")  # home page
     api_draw_path = _p("api/draw")  # JSON: 3 náhodné karty pre úvodnú stránku
     api_reading_path = _p("api/reading")  # JSON: question + 3 cards (past/present/future)
+    api_yes_no_path = _p("api/yes_no")  # JSON: Karta ani / nie
     cards_list_path = _p(routes["cards_list"])  # zoznam všetkých kariet
     card_detail_rule = _p(f"{routes['card']}/<slug>")  # detail jednej karty
     card_of_day_path = _p(routes["card_of_day"])  # karta dňa
     about_app_path = _p(routes["about_app"])  # info: aplikácia
     about_tarot_path = _p(routes["about_tarot"])  # info: tarot
+    yes_no_tarot_path = _p(routes["yes_no_tarot"])  # info: tarot
 
     app = Flask(
         __name__,
@@ -498,7 +500,7 @@ def create_tarot_app() -> Flask:
     app.config["TAROT_LOCALE"] = locale
     app.config["CARD_IMAGES_DIR"] = card_images_dir
 
-    
+
     rate_limit_per_minute_raw = (os.getenv("TAROT_RATE_LIMIT_PER_MINUTE") or "").strip()
     try:
         rate_limit_per_minute = int(rate_limit_per_minute_raw) if rate_limit_per_minute_raw else 0
@@ -554,7 +556,7 @@ def create_tarot_app() -> Flask:
                 headers={"Cache-Control": "no-store"},
             )
         return None
-    
+
     @app.route('/ads.txt')
     def serve_ads_txt():
         # Tento riadok presne povie Flasku: "Choď do static a vezmi ads.txt"
@@ -709,16 +711,16 @@ def create_tarot_app() -> Flask:
             reading_text = call_llm(prompt, api_key=api_key, model=model)
             save_data(question.strip(), reading_text, "")
         except Exception as e:
-            print(str(e))
+            #print(str(e))
             return app.response_class(
-                response=json.dumps({"ok": False, "error": "LLM error"}, ensure_ascii=False),
+                response=json.dumps({"ok": False, "error": f"LLM error {e}"}, ensure_ascii=False),
                 status=502,
                 mimetype="application/json",
                 headers={"Cache-Control": "no-store"},
             )
 
         return app.response_class(
-            
+
             response=json.dumps(
                 {
                     "ok": True,
@@ -748,6 +750,7 @@ def create_tarot_app() -> Flask:
         """Static info page (HTML)."""
         return render_template(f"pages/{locale}/about_tarot.html", **ctx)
 
+
     @app.get(cards_list_path)
     def cards_index() -> str:
         """Catalog page listing all 78 cards (HTML)."""
@@ -755,6 +758,45 @@ def create_tarot_app() -> Flask:
             "cards_index.html",
             card_index_rows=_card_index_rows(cards),
             **ctx,
+        )
+
+    @app.get(yes_no_tarot_path)
+    def yes_no_tarot() -> str:
+        return render_template(f"yes_no_tarot.html",card_images_dir=card_images_dir, **ctx)
+
+
+    @app.get(api_yes_no_path)
+    def api_yes_no() -> Response:
+        """Vráti 1 náhodnú kartu pre Áno / Nie výklad (priamo = áno, obrátene = nie)."""
+        images_dir = Path(app.static_folder) / card_images_dir
+        deck = Deck(back="back.webp", images_dir=images_dir)
+        deck.init([c.id for c in cards])
+        deck.shuffle()
+
+        card_id, orientation = deck.draw(1)[0]
+        card = cards_by_id.get(card_id)
+        if card is None:
+            abort(500)
+
+        is_reversed = orientation == "reversed"
+        meaning = card.meaning_reversed if is_reversed else card.meaning_upright
+
+        payload = {
+            "ok": True,
+            "answer": "nie" if is_reversed else "ano",
+            "orientation": orientation,
+            "rev": 1 if is_reversed else 0,
+            "id": card.id,
+            "name": card.name,
+            "meaning": meaning,
+            "slug": f"{_p(routes['card'])}/{slugify(card.name)}",
+            "image_url": url_for("static", filename=f"{card_images_dir}/{card.image_path}"),
+        }
+        return app.response_class(
+            response=json.dumps(payload, ensure_ascii=False),
+            status=200,
+            mimetype="application/json",
+            headers={"Cache-Control": "no-store"},
         )
 
     @app.get(card_of_day_path)
